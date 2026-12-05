@@ -15,13 +15,11 @@ var (
 	errOutputFileEmpty = errors.New("output-file is empty")
 )
 
-// Config содержит настройки приложения.
 type Config struct {
 	InputFile  string `yaml:"input-file"`
 	OutputFile string `yaml:"output-file"`
 }
 
-// Load загружает конфигурацию из YAML-файла.
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
