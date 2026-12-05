@@ -18,7 +18,7 @@ type xmlDocument struct {
 
 type currencyValue float64
 
-func (v currencyValue) UnmarshalText(data []byte) error {
+func (v *currencyValue) UnmarshalText(data []byte) error {
 	rawValue := strings.ReplaceAll(strings.TrimSpace(string(data)), ",", ".")
 
 	value, err := strconv.ParseFloat(rawValue, 64)
@@ -26,7 +26,7 @@ func (v currencyValue) UnmarshalText(data []byte) error {
 		return fmt.Errorf("invalid currency value %q: %w", rawValue, err)
 	}
 
-	v = currencyValue(value)
+	*v = currencyValue(value)
 
 	return nil
 }
