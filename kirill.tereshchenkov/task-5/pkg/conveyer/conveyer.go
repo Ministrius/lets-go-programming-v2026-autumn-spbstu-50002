@@ -153,13 +153,15 @@ func (p *pipeline) RegisterMultiplexer(
 	outputChannel := p.ensureChannelLocked(output).ch
 	inputIDs := make([]string, len(inputs))
 	copy(inputIDs, inputs)
-	p.handlers = append(p.handlers, handler{
+
+	registeredHandler := handler{
 		name: "multiplexer",
 		fn: func(ctx context.Context) error {
 			return handlerFunc(ctx, inputChannels, outputChannel)
 		},
 		outputs: []string{output},
-	})
+	}
+	p.handlers = append(p.handlers, registeredHandler)
 
 	for _, channelID := range inputIDs {
 		p.ensureChannelLocked(channelID)
@@ -184,6 +186,7 @@ func (p *pipeline) RegisterSeparator(
 
 	inputChannel := p.ensureChannelLocked(input).ch
 	outputChannels := make([]chan string, len(outputs))
+
 	for index, channelID := range outputs {
 		outputChannels[index] = p.ensureChannelLocked(channelID).ch
 	}
@@ -274,6 +277,7 @@ func closeChannel(channel *channelState) {
 func (p *pipeline) closeAll() {
 	p.mu.RLock()
 	channels := make([]*channelState, 0, len(p.channels))
+
 	for _, channel := range p.channels {
 		channels = append(channels, channel)
 	}
@@ -312,6 +316,7 @@ func (p *pipeline) Run(ctx context.Context) error {
 	}
 
 	remaining := make(map[string]int)
+
 	for _, registeredHandler := range registeredHandlers {
 		for _, channelID := range registeredHandler.outputs {
 			remaining[channelID]++
@@ -319,7 +324,9 @@ func (p *pipeline) Run(ctx context.Context) error {
 	}
 
 	var remainingMu sync.Mutex
+
 	var waitGroup sync.WaitGroup
+
 	handlerErrors := make(chan error, len(registeredHandlers))
 
 	p.startHandlers(runCtx, registeredHandlers, remaining, &remainingMu, &waitGroup, handlerErrors)
@@ -337,7 +344,11 @@ func (p *pipeline) startHandlers(
 ) {
 	for handlerIndex, registeredHandler := range registeredHandlers {
 		waitGroup.Add(1)
-		go p.runHandler(ctx, handlerIndex, registeredHandler, remaining, remainingMu, waitGroup, handlerErrors)
+
+		handlerRunner := func() {
+			p.runHandler(ctx, handlerIndex, registeredHandler, remaining, remainingMu, waitGroup, handlerErrors)
+		}
+		go handlerRunner()
 	}
 }
 

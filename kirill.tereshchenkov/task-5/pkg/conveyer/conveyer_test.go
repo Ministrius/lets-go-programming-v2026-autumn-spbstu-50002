@@ -17,6 +17,7 @@ func TestPipelineDecoratorSendRecv(t *testing.T) {
 	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
 
 	ctx, cancel := context.WithCancel(context.Background())
+
 	done := make(chan error, 1)
 	go func() {
 		done <- pipeline.Run(ctx)
@@ -103,6 +104,7 @@ func TestRecvReturnsUndefinedAfterChannelClosed(t *testing.T) {
 	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
 
 	ctx, cancel := context.WithCancel(context.Background())
+
 	done := make(chan error, 1)
 	go func() {
 		done <- pipeline.Run(ctx)

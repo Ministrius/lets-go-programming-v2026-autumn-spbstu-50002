@@ -53,6 +53,7 @@ func TestSeparatorFunc(t *testing.T) {
 	input := make(chan string, 4)
 	first := make(chan string, 2)
 	second := make(chan string, 2)
+
 	for _, value := range []string{"one", "two", "three", "four"} {
 		input <- value
 	}
@@ -103,8 +104,10 @@ func TestHandlersStopOnContextCancellation(t *testing.T) {
 	t.Parallel()
 
 	ctx, cancel := context.WithCancel(context.Background())
+
 	input := make(chan string)
 	output := make(chan string)
+
 	done := make(chan error, 1)
 	go func() {
 		done <- handlers.PrefixDecoratorFunc(ctx, input, output)
