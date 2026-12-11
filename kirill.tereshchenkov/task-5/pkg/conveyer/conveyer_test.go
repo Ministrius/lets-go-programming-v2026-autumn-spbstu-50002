@@ -1,4 +1,4 @@
-package conveyer
+package conveyer_test
 
 import (
 	"context"
@@ -6,24 +6,31 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Ministrius/task-5/pkg/conveyer"
 	"github.com/Ministrius/task-5/pkg/handlers"
 )
 
 func TestPipelineDecoratorSendRecv(t *testing.T) {
-	p := New(4)
-	p.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
+	t.Parallel()
+
+	pipeline := conveyer.New(4)
+	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- p.Run(ctx) }()
+	go func() {
+		done <- pipeline.Run(ctx)
+	}()
 
-	if err := p.Send("input", "hello"); err != nil {
+	if err := pipeline.Send("input", "hello"); err != nil {
 		t.Fatal(err)
 	}
-	got, err := p.Recv("output")
+
+	got, err := pipeline.Recv("output")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if got != "decorated: hello" {
 		t.Fatalf("got %q", got)
 	}
@@ -40,15 +47,20 @@ func TestPipelineDecoratorSendRecv(t *testing.T) {
 }
 
 func TestPipelineReturnsHandlerError(t *testing.T) {
-	p := New(2)
-	p.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
+	t.Parallel()
+
+	pipeline := conveyer.New(2)
+	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	done := make(chan error, 1)
-	go func() { done <- p.Run(ctx) }()
 
-	if err := p.Send("input", "no decorator"); err != nil {
+	done := make(chan error, 1)
+	go func() {
+		done <- pipeline.Run(ctx)
+	}()
+
+	if err := pipeline.Send("input", "no decorator"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -61,40 +73,49 @@ func TestPipelineReturnsHandlerError(t *testing.T) {
 		t.Fatal("Run did not return handler error")
 	}
 
-	value, err := p.Recv("output")
+	value, err := pipeline.Recv("output")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value != Undefined {
-		t.Fatalf("got %q, want %q", value, Undefined)
+
+	if value != conveyer.Undefined {
+		t.Fatalf("got %q, want %q", value, conveyer.Undefined)
 	}
 }
 
 func TestMissingChannel(t *testing.T) {
-	p := New(1)
-	if err := p.Send("missing", "value"); err == nil || !strings.Contains(err.Error(), "chan not found") {
+	t.Parallel()
+
+	pipeline := conveyer.New(1)
+	if err := pipeline.Send("missing", "value"); err == nil || !strings.Contains(err.Error(), "chan not found") {
 		t.Fatalf("unexpected Send error: %v", err)
 	}
-	if _, err := p.Recv("missing"); err == nil || !strings.Contains(err.Error(), "chan not found") {
+
+	if _, err := pipeline.Recv("missing"); err == nil || !strings.Contains(err.Error(), "chan not found") {
 		t.Fatalf("unexpected Recv error: %v", err)
 	}
 }
 
 func TestRecvReturnsUndefinedAfterChannelClosed(t *testing.T) {
-	p := New(1)
-	p.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
+	t.Parallel()
+
+	pipeline := conveyer.New(1)
+	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- p.Run(ctx) }()
+	go func() {
+		done <- pipeline.Run(ctx)
+	}()
 	cancel()
 	<-done
 
-	got, err := p.Recv("output")
+	got, err := pipeline.Recv("output")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != Undefined {
-		t.Fatalf("got %q, want %q", got, Undefined)
+
+	if got != conveyer.Undefined {
+		t.Fatalf("got %q, want %q", got, conveyer.Undefined)
 	}
 }

@@ -2,19 +2,26 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log"
 	"time"
 
 	"github.com/Ministrius/task-5/pkg/conveyer"
 	"github.com/Ministrius/task-5/pkg/handlers"
 )
 
+const (
+	pipelineBufferSize       = 8
+	expectedOutputCount      = 2
+	shutdownTimeoutInSeconds = 2
+)
+
 func main() {
-	pipeline := conveyer.New(8)
+	pipeline := conveyer.New(pipelineBufferSize)
 	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "decorated")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	runResult := make(chan error, 1)
+
 	go func() {
 		runResult <- pipeline.Run(ctx)
 	}()
@@ -25,12 +32,13 @@ func main() {
 		}
 	}
 
-	for i := 0; i < 2; i++ {
+	for range expectedOutputCount {
 		value, err := pipeline.Recv("decorated")
 		if err != nil {
 			panic(err)
 		}
-		fmt.Println(value)
+
+		log.Print(value)
 	}
 
 	cancel()
@@ -39,7 +47,7 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(time.Duration(shutdownTimeoutInSeconds) * time.Second):
 		panic("pipeline did not stop")
 	}
 }
