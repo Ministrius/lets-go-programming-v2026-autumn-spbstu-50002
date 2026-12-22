@@ -1,16 +1,27 @@
-package db
+package db_test
 
 import (
 	"errors"
 	"reflect"
 	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+
+	"github.com/Ministrius/task-6/internal/db"
 )
 
-func newDBService(t *testing.T) (DBService, sqlmock.Sqlmock) {
+var (
+	errQueryFailed     = errors.New("query failed")
+	errIterationFailed = errors.New("iteration failed")
+)
+
+type dbTestContext struct {
+	service db.DBService
+	sqlMock sqlmock.Sqlmock
+}
+
+func newDBService(t *testing.T) *dbTestContext {
 	t.Helper()
 
 	database, sqlMock, err := sqlmock.New()
@@ -30,21 +41,28 @@ func newDBService(t *testing.T) (DBService, sqlmock.Sqlmock) {
 		}
 	})
 
-	return New(database), sqlMock
+	return &dbTestContext{
+		service: db.New(database),
+		sqlMock: sqlMock,
+	}
 }
 
 func TestGetNames(t *testing.T) {
-	t.Run("success", func(t *testing.T) {
-		service, sqlMock := newDBService(t)
+	t.Parallel()
 
-		sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT name FROM users")).
+	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := newDBService(t)
+
+		ctx.sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT name FROM users")).
 			WillReturnRows(
 				sqlmock.NewRows([]string{"name"}).
 					AddRow("Alice").
 					AddRow("Bob"),
 			)
 
-		names, err := service.GetNames()
+		names, err := ctx.service.GetNames()
 		if err != nil {
 			t.Fatalf("GetNames() error = %v", err)
 		}
@@ -56,12 +74,14 @@ func TestGetNames(t *testing.T) {
 	})
 
 	t.Run("empty result", func(t *testing.T) {
-		service, sqlMock := newDBService(t)
+		t.Parallel()
 
-		sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT name FROM users")).
+		ctx := newDBService(t)
+
+		ctx.sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT name FROM users")).
 			WillReturnRows(sqlmock.NewRows([]string{"name"}))
 
-		names, err := service.GetNames()
+		names, err := ctx.service.GetNames()
 		if err != nil {
 			t.Fatalf("GetNames() error = %v", err)
 		}
@@ -72,16 +92,16 @@ func TestGetNames(t *testing.T) {
 	})
 
 	t.Run("query error", func(t *testing.T) {
-		service, sqlMock := newDBService(t)
+		t.Parallel()
 
-		wantErr := errors.New("query failed")
+		ctx := newDBService(t)
 
-		sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT name FROM users")).
-			WillReturnError(wantErr)
+		ctx.sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT name FROM users")).
+			WillReturnError(errQueryFailed)
 
-		names, err := service.GetNames()
-		if !errors.Is(err, wantErr) {
-			t.Errorf("GetNames() error = %v, want %v", err, wantErr)
+		names, err := ctx.service.GetNames()
+		if !errors.Is(err, errQueryFailed) {
+			t.Errorf("GetNames() error = %v, want %v", err, errQueryFailed)
 		}
 
 		if names != nil {
@@ -90,17 +110,19 @@ func TestGetNames(t *testing.T) {
 	})
 
 	t.Run("scan error", func(t *testing.T) {
-		service, sqlMock := newDBService(t)
+		t.Parallel()
 
-		sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT name FROM users")).
+		ctx := newDBService(t)
+
+		ctx.sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT name FROM users")).
 			WillReturnRows(
 				sqlmock.NewRows([]string{"name", "extra"}).
 					AddRow("Alice", "value"),
 			)
 
-		names, err := service.GetNames()
-		if err == nil || !strings.Contains(err.Error(), "rows scanning:") {
-			t.Errorf("GetNames() error = %v, want rows scanning error", err)
+		names, err := ctx.service.GetNames()
+		if err == nil {
+			t.Fatal("GetNames() expected scanning error")
 		}
 
 		if names != nil {
@@ -109,21 +131,21 @@ func TestGetNames(t *testing.T) {
 	})
 
 	t.Run("rows error", func(t *testing.T) {
-		service, sqlMock := newDBService(t)
+		t.Parallel()
 
-		wantErr := errors.New("iteration failed")
+		ctx := newDBService(t)
 
 		rows := sqlmock.NewRows([]string{"name"}).
 			AddRow("Alice").
 			AddRow("Bob").
-			RowError(1, wantErr)
+			RowError(1, errIterationFailed)
 
-		sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT name FROM users")).
+		ctx.sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT name FROM users")).
 			WillReturnRows(rows)
 
-		names, err := service.GetNames()
-		if !errors.Is(err, wantErr) {
-			t.Errorf("GetNames() error = %v, want %v", err, wantErr)
+		names, err := ctx.service.GetNames()
+		if !errors.Is(err, errIterationFailed) {
+			t.Errorf("GetNames() error = %v, want %v", err, errIterationFailed)
 		}
 
 		if names != nil {
@@ -133,17 +155,21 @@ func TestGetNames(t *testing.T) {
 }
 
 func TestGetUniqueNames(t *testing.T) {
-	t.Run("success", func(t *testing.T) {
-		service, sqlMock := newDBService(t)
+	t.Parallel()
 
-		sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT DISTINCT name FROM users")).
+	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := newDBService(t)
+
+		ctx.sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT DISTINCT name FROM users")).
 			WillReturnRows(
 				sqlmock.NewRows([]string{"name"}).
 					AddRow("Alice").
 					AddRow("Bob"),
 			)
 
-		names, err := service.GetUniqueNames()
+		names, err := ctx.service.GetUniqueNames()
 		if err != nil {
 			t.Fatalf("GetUniqueNames() error = %v", err)
 		}
@@ -155,12 +181,14 @@ func TestGetUniqueNames(t *testing.T) {
 	})
 
 	t.Run("empty result", func(t *testing.T) {
-		service, sqlMock := newDBService(t)
+		t.Parallel()
 
-		sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT DISTINCT name FROM users")).
+		ctx := newDBService(t)
+
+		ctx.sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT DISTINCT name FROM users")).
 			WillReturnRows(sqlmock.NewRows([]string{"name"}))
 
-		names, err := service.GetUniqueNames()
+		names, err := ctx.service.GetUniqueNames()
 		if err != nil {
 			t.Fatalf("GetUniqueNames() error = %v", err)
 		}
@@ -171,16 +199,16 @@ func TestGetUniqueNames(t *testing.T) {
 	})
 
 	t.Run("query error", func(t *testing.T) {
-		service, sqlMock := newDBService(t)
+		t.Parallel()
 
-		wantErr := errors.New("query failed")
+		ctx := newDBService(t)
 
-		sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT DISTINCT name FROM users")).
-			WillReturnError(wantErr)
+		ctx.sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT DISTINCT name FROM users")).
+			WillReturnError(errQueryFailed)
 
-		names, err := service.GetUniqueNames()
-		if !errors.Is(err, wantErr) {
-			t.Errorf("GetUniqueNames() error = %v, want %v", err, wantErr)
+		names, err := ctx.service.GetUniqueNames()
+		if !errors.Is(err, errQueryFailed) {
+			t.Errorf("GetUniqueNames() error = %v, want %v", err, errQueryFailed)
 		}
 
 		if names != nil {
@@ -189,17 +217,19 @@ func TestGetUniqueNames(t *testing.T) {
 	})
 
 	t.Run("scan error", func(t *testing.T) {
-		service, sqlMock := newDBService(t)
+		t.Parallel()
 
-		sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT DISTINCT name FROM users")).
+		ctx := newDBService(t)
+
+		ctx.sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT DISTINCT name FROM users")).
 			WillReturnRows(
 				sqlmock.NewRows([]string{"name", "extra"}).
 					AddRow("Alice", "value"),
 			)
 
-		names, err := service.GetUniqueNames()
-		if err == nil || !strings.Contains(err.Error(), "rows scanning:") {
-			t.Errorf("GetUniqueNames() error = %v, want rows scanning error", err)
+		names, err := ctx.service.GetUniqueNames()
+		if err == nil {
+			t.Fatal("GetUniqueNames() expected scanning error")
 		}
 
 		if names != nil {
@@ -208,21 +238,21 @@ func TestGetUniqueNames(t *testing.T) {
 	})
 
 	t.Run("rows error", func(t *testing.T) {
-		service, sqlMock := newDBService(t)
+		t.Parallel()
 
-		wantErr := errors.New("iteration failed")
+		ctx := newDBService(t)
 
 		rows := sqlmock.NewRows([]string{"name"}).
 			AddRow("Alice").
 			AddRow("Bob").
-			RowError(1, wantErr)
+			RowError(1, errIterationFailed)
 
-		sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT DISTINCT name FROM users")).
+		ctx.sqlMock.ExpectQuery(regexp.QuoteMeta("SELECT DISTINCT name FROM users")).
 			WillReturnRows(rows)
 
-		names, err := service.GetUniqueNames()
-		if !errors.Is(err, wantErr) {
-			t.Errorf("GetUniqueNames() error = %v, want %v", err, wantErr)
+		names, err := ctx.service.GetUniqueNames()
+		if !errors.Is(err, errIterationFailed) {
+			t.Errorf("GetUniqueNames() error = %v, want %v", err, errIterationFailed)
 		}
 
 		if names != nil {

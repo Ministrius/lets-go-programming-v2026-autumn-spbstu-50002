@@ -1,4 +1,4 @@
-package wifi
+package wifi_test
 
 import (
 	"errors"
@@ -7,16 +7,24 @@ import (
 	"testing"
 
 	mdwifi "github.com/mdlayher/wifi"
+
+	"github.com/Ministrius/task-6/internal/wifi"
 )
 
-func newWiFiService() (*MockWiFiHandle, WiFiService) {
+var errInterfacesUnavailable = errors.New("interfaces unavailable")
+
+func newWiFiService() (*MockWiFiHandle, wifi.WiFiService) {
 	handle := &MockWiFiHandle{}
 
-	return handle, New(handle)
+	return handle, wifi.New(handle)
 }
 
 func TestGetAddresses(t *testing.T) {
+	t.Parallel()
+
 	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
 		handle, service := newWiFiService()
 
 		firstAddr := net.HardwareAddr{0x00, 0x11, 0x22, 0x33, 0x44, 0x55}
@@ -35,7 +43,6 @@ func TestGetAddresses(t *testing.T) {
 		}
 
 		want := []net.HardwareAddr{firstAddr, secondAddr}
-
 		if !reflect.DeepEqual(addresses, want) {
 			t.Errorf("GetAddresses() = %v, want %v", addresses, want)
 		}
@@ -44,6 +51,8 @@ func TestGetAddresses(t *testing.T) {
 	})
 
 	t.Run("empty interfaces", func(t *testing.T) {
+		t.Parallel()
+
 		handle, service := newWiFiService()
 
 		handle.On("Interfaces").
@@ -63,17 +72,17 @@ func TestGetAddresses(t *testing.T) {
 	})
 
 	t.Run("interfaces error", func(t *testing.T) {
+		t.Parallel()
+
 		handle, service := newWiFiService()
 
-		wantErr := errors.New("interfaces unavailable")
-
 		handle.On("Interfaces").
-			Return([]*mdwifi.Interface(nil), wantErr).
+			Return([]*mdwifi.Interface(nil), errInterfacesUnavailable).
 			Once()
 
 		addresses, err := service.GetAddresses()
-		if !errors.Is(err, wantErr) {
-			t.Errorf("GetAddresses() error = %v, want %v", err, wantErr)
+		if !errors.Is(err, errInterfacesUnavailable) {
+			t.Errorf("GetAddresses() error = %v, want %v", err, errInterfacesUnavailable)
 		}
 
 		if addresses != nil {
@@ -85,7 +94,11 @@ func TestGetAddresses(t *testing.T) {
 }
 
 func TestGetNames(t *testing.T) {
+	t.Parallel()
+
 	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
 		handle, service := newWiFiService()
 
 		interfaces := []*mdwifi.Interface{
@@ -101,7 +114,6 @@ func TestGetNames(t *testing.T) {
 		}
 
 		want := []string{"wlan0", "wlan1"}
-
 		if !reflect.DeepEqual(names, want) {
 			t.Errorf("GetNames() = %v, want %v", names, want)
 		}
@@ -110,6 +122,8 @@ func TestGetNames(t *testing.T) {
 	})
 
 	t.Run("empty interfaces", func(t *testing.T) {
+		t.Parallel()
+
 		handle, service := newWiFiService()
 
 		handle.On("Interfaces").
@@ -129,17 +143,17 @@ func TestGetNames(t *testing.T) {
 	})
 
 	t.Run("interfaces error", func(t *testing.T) {
+		t.Parallel()
+
 		handle, service := newWiFiService()
 
-		wantErr := errors.New("interfaces unavailable")
-
 		handle.On("Interfaces").
-			Return([]*mdwifi.Interface(nil), wantErr).
+			Return([]*mdwifi.Interface(nil), errInterfacesUnavailable).
 			Once()
 
 		names, err := service.GetNames()
-		if !errors.Is(err, wantErr) {
-			t.Errorf("GetNames() error = %v, want %v", err, wantErr)
+		if !errors.Is(err, errInterfacesUnavailable) {
+			t.Errorf("GetNames() error = %v, want %v", err, errInterfacesUnavailable)
 		}
 
 		if names != nil {

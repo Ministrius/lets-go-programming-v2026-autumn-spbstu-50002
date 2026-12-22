@@ -1,4 +1,5 @@
 with-expecter: false
+issue-845-fix: true
 
 packages:
   github.com/Ministrius/task-6/internal/wifi:
@@ -6,6 +7,7 @@ packages:
       dir: internal/wifi
       filename: WiFiHandle_test.go
       mockname: Mock{{.InterfaceName}}
+      outpkg: wifi_test
       inpackage: true
     interfaces:
       WiFiHandle: {}
