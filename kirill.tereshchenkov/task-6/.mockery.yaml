@@ -1,0 +1,11 @@
+with-expecter: false
+
+packages:
+  github.com/Ministrius/task-6/internal/wifi:
+    config:
+      dir: internal/wifi
+      filename: WiFiHandle_test.go
+      mockname: Mock{{.InterfaceName}}
+      inpackage: true
+    interfaces:
+      WiFiHandle: {}
